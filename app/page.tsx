@@ -1,69 +1,154 @@
-import Image from "next/image";
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Project } from '@/lib/types';
+import { loadProjects, saveProjects } from '@/lib/projects';
 
 export default function Home() {
+  const router = useRouter();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [newName, setNewName] = useState('');
+
+  useEffect(() => {
+    setProjects(loadProjects());
+  }, []);
+
+  function createProject() {
+    const name = newName.trim();
+    if (!name) return;
+    const project: Project = {
+      id: crypto.randomUUID(),
+      name,
+      createdAt: Date.now(),
+      cues: [],
+    };
+    const updated = [...projects, project];
+    setProjects(updated);
+    saveProjects(updated);
+    setNewName('');
+    setCreating(false);
+    router.push(`/project/${project.id}`);
+  }
+
+  function deleteProject(e: React.MouseEvent, id: string) {
+    e.stopPropagation();
+    if (!confirm('프로젝트를 삭제할까요?')) return;
+    const updated = projects.filter(p => p.id !== id);
+    setProjects(updated);
+    saveProjects(updated);
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen" style={{ background: '#F5F6F8' }}>
+      <div className="max-w-md mx-auto px-4 pt-14 pb-32">
+        <div className="mb-8">
+          <h1 className="text-2xl font-bold" style={{ color: '#191F28' }}>sound-hong</h1>
+          <p className="text-sm mt-1" style={{ color: '#8B95A1' }}>공연용 오디오 큐 매니저</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        {projects.length === 0 ? (
+          <div className="text-center py-20">
+            <div className="text-5xl mb-4">🎵</div>
+            <p className="font-medium" style={{ color: '#4E5968' }}>프로젝트가 없어요</p>
+            <p className="text-sm mt-1" style={{ color: '#8B95A1' }}>아래 버튼으로 새 공연을 만들어보세요</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {projects.map(project => (
+              <div
+                key={project.id}
+                onClick={() => router.push(`/project/${project.id}`)}
+                className="bg-white rounded-2xl p-5 flex items-center justify-between cursor-pointer active:scale-[0.98] transition-transform"
+                style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}
+              >
+                <div>
+                  <p className="font-semibold" style={{ color: '#191F28' }}>{project.name}</p>
+                  <p className="text-sm mt-0.5" style={{ color: '#8B95A1' }}>
+                    큐 {project.cues.length}개
+                  </p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={e => deleteProject(e, project.id)}
+                    className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100"
+                    style={{ color: '#B0B8C1' }}
+                  >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6l-1 14H6L5 6" />
+                      <path d="M10 11v6M14 11v6" />
+                      <path d="M9 6V4h6v2" />
+                    </svg>
+                  </button>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B0B8C1" strokeWidth="2">
+                    <path d="M9 18l6-6-6-6" />
+                  </svg>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Bottom CTA */}
+      <div className="fixed bottom-0 left-0 right-0 p-4" style={{ background: 'linear-gradient(to top, #F5F6F8 70%, transparent)' }}>
+        <div className="max-w-md mx-auto">
+          <button
+            onClick={() => setCreating(true)}
+            className="w-full py-4 rounded-2xl font-semibold text-white active:scale-[0.98] transition-transform"
+            style={{ background: '#3182F6', boxShadow: '0 4px 16px rgba(49,130,246,0.3)' }}
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            + 새 프로젝트
+          </button>
+        </div>
+      </div>
+
+      {/* Create Modal */}
+      {creating && (
+        <div
+          className="fixed inset-0 z-50 flex items-end"
+          style={{ background: 'rgba(0,0,0,0.4)' }}
+          onClick={() => setCreating(false)}
+        >
+          <div
+            className="bg-white w-full rounded-t-3xl p-6"
+            onClick={e => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-bold mb-4" style={{ color: '#191F28' }}>새 프로젝트</h2>
+            <input
+              autoFocus
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && createProject()}
+              placeholder="공연 이름을 입력하세요"
+              className="w-full rounded-xl px-4 py-3.5 text-base focus:outline-none focus:ring-2"
+              style={{
+                background: '#F5F6F8',
+                color: '#191F28',
+                border: 'none',
+              }}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <div className="flex gap-3 mt-4">
+              <button
+                onClick={() => setCreating(false)}
+                className="flex-1 py-3.5 rounded-xl font-medium"
+                style={{ background: '#F5F6F8', color: '#4E5968' }}
+              >
+                취소
+              </button>
+              <button
+                onClick={createProject}
+                className="flex-1 py-3.5 rounded-xl font-semibold text-white"
+                style={{ background: '#3182F6' }}
+              >
+                만들기
+              </button>
+            </div>
+          </div>
         </div>
-      </main>
-    </div>
+      )}
+    </main>
   );
 }
