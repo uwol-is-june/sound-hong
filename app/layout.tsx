@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'sound-hong',
+  title: 'cyber-hong',
   description: '공연용 오디오 큐 관리 도구',
   icons: { icon: '/favicon.svg', shortcut: '/favicon.svg' },
 };

@@ -105,6 +105,11 @@ function ProjectContent() {
   const [isDragOver, setIsDragOver] = useState(false);
   const [addingFileTo, setAddingFileTo] = useState<string | null>(null);
 
+  // Cue reorder drag state
+  const [cueDragId, setCueDragId] = useState<string | null>(null);
+  const [cueDragOverId, setCueDragOverId] = useState<string | null>(null);
+  const [cueDragOverPos, setCueDragOverPos] = useState<'before' | 'after'>('before');
+
   // Run mode state
   const [playingProgress, setPlayingProgress] = useState<Record<string, number>>({});
   const [waveforms, setWaveforms] = useState<Record<string, number[]>>({});
@@ -372,11 +377,61 @@ function ProjectContent() {
     persistCues(updated);
   }
 
-  // Drag & drop
-  const onDragEnter = (e: React.DragEvent) => { e.preventDefault(); dragCountRef.current++; setIsDragOver(true); };
+  // Cue reorder drag handlers
+  function onCueDragStart(e: React.DragEvent, cueId: string) {
+    setCueDragId(cueId);
+    e.dataTransfer.setData('application/x-cue-id', cueId);
+    e.dataTransfer.effectAllowed = 'move';
+  }
+
+  function onCueDragEnd() {
+    setCueDragId(null);
+    setCueDragOverId(null);
+  }
+
+  function onCueDragOver(e: React.DragEvent, cueId: string) {
+    if (!e.dataTransfer.types.includes('application/x-cue-id')) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    setCueDragOverId(cueId);
+    setCueDragOverPos(e.clientY < rect.top + rect.height / 2 ? 'before' : 'after');
+  }
+
+  function onCueDrop(e: React.DragEvent, targetCueId: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    const draggedId = e.dataTransfer.getData('application/x-cue-id');
+    setCueDragId(null);
+    setCueDragOverId(null);
+    if (!draggedId || !project || draggedId === targetCueId) return;
+    const cues = [...project.cues];
+    const fromIdx = cues.findIndex(c => c.id === draggedId);
+    if (fromIdx === -1) return;
+    const [moved] = cues.splice(fromIdx, 1);
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const insertAfter = e.clientY >= rect.top + rect.height / 2;
+    let toIdx = cues.findIndex(c => c.id === targetCueId);
+    if (insertAfter) toIdx++;
+    cues.splice(toIdx, 0, moved);
+    const updated = cues.map((c, i) => ({ ...c, position: i }));
+    setProject(prev => prev ? { ...prev, cues: updated } : prev);
+    persistCues(updated);
+  }
+
+  // File drag & drop (page-level)
+  const onDragEnter = (e: React.DragEvent) => {
+    if (!e.dataTransfer.types.some(t => t === 'Files')) return;
+    e.preventDefault(); dragCountRef.current++; setIsDragOver(true);
+  };
   const onDragLeave = (e: React.DragEvent) => { e.preventDefault(); if (--dragCountRef.current <= 0) { dragCountRef.current = 0; setIsDragOver(false); } };
-  const onDragOver = (e: React.DragEvent) => { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; };
+  const onDragOver = (e: React.DragEvent) => {
+    if (e.dataTransfer.types.includes('application/x-cue-id')) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
+  };
   const onDrop = async (e: React.DragEvent) => {
+    if (e.dataTransfer.types.includes('application/x-cue-id')) return;
     e.preventDefault();
     dragCountRef.current = 0;
     setIsDragOver(false);
@@ -596,7 +651,8 @@ function ProjectContent() {
         {/* Desktop column headers */}
         {project.cues.length > 0 && (
           <div className="hidden md:grid gap-4 px-5 py-2 mb-1 text-xs font-semibold uppercase tracking-wider"
-            style={{ gridTemplateColumns: '2.5rem 1fr 6.5rem 6.5rem 6.5rem', color: '#8B95A1' }}>
+            style={{ gridTemplateColumns: '1.5rem 2.5rem 1fr 6.5rem 6.5rem 6.5rem', color: '#8B95A1' }}>
+            <span></span>
             <span>#</span>
             <span>큐 이름</span>
             <span>페이드 인</span>
@@ -617,14 +673,29 @@ function ProjectContent() {
           </div>
         ) : (
           <div className="space-y-2">
-            {project.cues.map((cue, i) => (
-              <div key={cue.id} className="bg-white rounded-2xl overflow-hidden transition-shadow hover:shadow-sm"
-                style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+            {project.cues.map((cue, i) => {
+              const isDraggingThis = cueDragId === cue.id;
+              const isDropTarget = cueDragOverId === cue.id;
+              return (
+              <div key={cue.id}
+                draggable
+                onDragStart={e => onCueDragStart(e, cue.id)}
+                onDragEnd={onCueDragEnd}
+                onDragOver={e => onCueDragOver(e, cue.id)}
+                onDrop={e => onCueDrop(e, cue.id)}
+                className="bg-white rounded-2xl overflow-hidden transition-all"
+                style={{
+                  boxShadow: isDraggingThis ? 'none' : '0 1px 3px rgba(0,0,0,0.05)',
+                  opacity: isDraggingThis ? 0.4 : 1,
+                  borderTop: isDropTarget && cueDragOverPos === 'before' ? '2px solid #3182F6' : '2px solid transparent',
+                  borderBottom: isDropTarget && cueDragOverPos === 'after' ? '2px solid #3182F6' : '2px solid transparent',
+                }}>
 
                 {/* ── DESKTOP ROW ── */}
                 {editingId === cue.id ? (
                   <div className="hidden md:grid items-center gap-4 px-5 py-3"
-                    style={{ gridTemplateColumns: '2.5rem 1fr 6.5rem 6.5rem 6.5rem' }}>
+                    style={{ gridTemplateColumns: '1.5rem 2.5rem 1fr 6.5rem 6.5rem 6.5rem' }}>
+                    <span />
                     <span className="text-sm font-bold" style={{ color: '#B0B8C1' }}>{String(i + 1).padStart(2, '0')}</span>
                     <input autoFocus value={editingName}
                       onChange={e => setEditingName(e.target.value)}
@@ -637,7 +708,15 @@ function ProjectContent() {
                   </div>
                 ) : (
                   <div className="hidden md:grid items-center gap-4 px-5 py-3"
-                    style={{ gridTemplateColumns: '2.5rem 1fr 6.5rem 6.5rem 6.5rem' }}>
+                    style={{ gridTemplateColumns: '1.5rem 2.5rem 1fr 6.5rem 6.5rem 6.5rem' }}>
+                    {/* Drag handle */}
+                    <div className="cursor-grab active:cursor-grabbing flex items-center justify-center h-full" style={{ color: '#C8D0DA' }}>
+                      <svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor">
+                        <circle cx="3" cy="3" r="1.5"/><circle cx="9" cy="3" r="1.5"/>
+                        <circle cx="3" cy="8" r="1.5"/><circle cx="9" cy="8" r="1.5"/>
+                        <circle cx="3" cy="13" r="1.5"/><circle cx="9" cy="13" r="1.5"/>
+                      </svg>
+                    </div>
                     <span className="text-sm font-bold" style={{ color: '#B0B8C1' }}>{String(i + 1).padStart(2, '0')}</span>
                     <div>
                       <span
@@ -663,14 +742,6 @@ function ProjectContent() {
                       <span className="text-xs" style={{ color: '#8B95A1' }}>s</span>
                     </div>
                     <div className="flex items-center gap-1 justify-end">
-                      <button onClick={() => moveCue(i, 'up')} disabled={i === 0}
-                        className="w-7 h-7 flex items-center justify-center rounded-lg disabled:opacity-20 hover:bg-gray-100" style={{ color: '#8B95A1' }}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 15l-6-6-6 6" /></svg>
-                      </button>
-                      <button onClick={() => moveCue(i, 'down')} disabled={i === project.cues.length - 1}
-                        className="w-7 h-7 flex items-center justify-center rounded-lg disabled:opacity-20 hover:bg-gray-100" style={{ color: '#8B95A1' }}>
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>
-                      </button>
                       <button onClick={() => deleteCue(cue.id)}
                         className="w-7 h-7 flex items-center justify-center rounded-lg hover:bg-red-50" style={{ color: '#F04452' }}>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -717,25 +788,27 @@ function ProjectContent() {
                       <button onClick={saveEdit} className="px-3 py-2 rounded-xl text-sm font-semibold text-white" style={{ background: '#3182F6' }}>저장</button>
                     </div>
                   ) : (
-                    <div className="flex items-center px-4 py-3.5">
+                    <div className="flex items-center px-3 py-3.5 gap-1">
+                      {/* Mobile drag handle */}
+                      <div className="cursor-grab active:cursor-grabbing flex-shrink-0 px-1 flex items-center" style={{ color: '#C8D0DA' }}>
+                        <svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor">
+                          <circle cx="2.5" cy="2.5" r="1.5"/><circle cx="7.5" cy="2.5" r="1.5"/>
+                          <circle cx="2.5" cy="7" r="1.5"/><circle cx="7.5" cy="7" r="1.5"/>
+                          <circle cx="2.5" cy="11.5" r="1.5"/><circle cx="7.5" cy="11.5" r="1.5"/>
+                        </svg>
+                      </div>
                       <span className="text-sm font-bold w-7 flex-shrink-0" style={{ color: '#B0B8C1' }}>{String(i + 1).padStart(2, '0')}</span>
-                      <div className="flex-1 min-w-0 mx-2 cursor-pointer" onClick={() => { setEditingId(cue.id); setEditingName(cue.name); }}>
+                      <div className="flex-1 min-w-0 mx-1 cursor-pointer" onClick={() => { setEditingId(cue.id); setEditingName(cue.name); }}>
                         <p className="font-semibold truncate text-sm" style={{ color: '#191F28' }}>{cue.name}</p>
                         <p className="text-xs mt-0.5" style={{ color: '#8B95A1' }}>{cue.files.length}개 파일</p>
                       </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
+                      <div className="flex items-center gap-0.5 flex-shrink-0">
                         <button onClick={() => setExpandedCue(expandedCue === cue.id ? null : cue.id)}
                           className="w-8 h-8 flex items-center justify-center rounded-lg"
                           style={{ color: expandedCue === cue.id ? '#3182F6' : '#B0B8C1' }}>
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                             <path d="M12 20h9M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z" />
                           </svg>
-                        </button>
-                        <button onClick={() => moveCue(i, 'up')} disabled={i === 0} className="w-8 h-8 flex items-center justify-center rounded-lg disabled:opacity-20" style={{ color: '#8B95A1' }}>
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M18 15l-6-6-6 6" /></svg>
-                        </button>
-                        <button onClick={() => moveCue(i, 'down')} disabled={i === project.cues.length - 1} className="w-8 h-8 flex items-center justify-center rounded-lg disabled:opacity-20" style={{ color: '#8B95A1' }}>
-                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M6 9l6 6 6-6" /></svg>
                         </button>
                         <button onClick={() => deleteCue(cue.id)} className="w-8 h-8 flex items-center justify-center rounded-lg" style={{ color: '#F04452' }}>
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12" /></svg>
@@ -781,7 +854,8 @@ function ProjectContent() {
                   )}
                 </div>
               </div>
-            ))}
+              );
+            })}
 
             {/* Upload progress */}
             {uploading && (
