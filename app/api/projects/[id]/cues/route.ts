@@ -1,17 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { addCue, updateCues, initDb } from '@/lib/db-server';
+import { createCue, addCueFile, updateCues, initDb } from '@/lib/db-server';
 
-// Add a new cue (file already uploaded to Blob by client)
+// Create a new cue (with an optional first file)
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await initDb();
   const { id: projectId } = await params;
-  const { cueId, name, fileName, fileUrl, position } = await req.json();
+  const { cueId, cueName, position, fileId, fileName, fileUrl } = await req.json();
 
-  await addCue({ id: cueId, projectId, name, fileName, fileUrl, position });
+  await createCue({ id: cueId, projectId, name: cueName, position });
+
+  if (fileId && fileName && fileUrl) {
+    await addCueFile({ id: fileId, cueId, fileName, fileUrl, volume: 1.0, position: 0 });
+  }
+
   return NextResponse.json({ ok: true });
 }
 
-// Reorder / rename cues (bulk update)
+// Bulk update cue order/names/fades
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   await initDb();
   const { id: projectId } = await params;

@@ -9,12 +9,12 @@ export async function DELETE(
   await initDb();
   const { id: projectId, cueId } = await params;
 
-  // Find file URL to delete from Blob
   const project = await getProject(projectId);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cue = project?.cues?.find((c: any) => c.id === cueId);
-  if (cue?.file_url) {
-    await del(cue.file_url);
+  if (cue?.files) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await Promise.all(cue.files.map((f: any) => del(f.file_url).catch(() => {})));
   }
 
   await deleteCue(cueId);
