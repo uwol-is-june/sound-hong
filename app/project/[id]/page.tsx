@@ -464,20 +464,26 @@ function ProjectContent() {
     return (
       <div className="mode-enter min-h-screen flex flex-col select-none" style={{ background: '#0D1117' }}>
         {/* Header */}
-        <div className="flex items-center justify-between px-4 sm:px-8 lg:px-12 pt-10 pb-3 border-b" style={{ borderColor: '#1C2128' }}>
-          <button onClick={exitRunMode}
-            className="flex items-center gap-1.5 text-sm font-medium px-3 py-1.5 rounded-full"
-            style={{ background: 'rgba(255,255,255,0.08)', color: '#8B95A1' }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M15 18l-6-6 6-6" /></svg>
-            수정
+        <div className="flex items-center gap-3 sm:gap-6 px-4 sm:px-8 lg:px-12 pt-6 pb-3 border-b" style={{ borderColor: '#1C2128' }}>
+          <button onClick={() => router.push('/')}
+            className="w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-full"
+            style={{ background: 'rgba(255,255,255,0.07)', color: '#6E7681' }}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M15 18l-6-6 6-6" /></svg>
           </button>
-          <span className="text-sm font-semibold" style={{ color: '#6E7681' }}>{project.name}</span>
-          <button
-            onClick={() => { stopAll(); setNextIndex(0); }}
-            className="text-sm font-medium px-3 py-1.5 rounded-full"
-            style={{ background: 'rgba(255,255,255,0.08)', color: '#8B95A1' }}>
-            처음으로
-          </button>
+          <h1 className="text-base font-bold flex-1 truncate" style={{ color: '#8B95A1' }}>{project.name}</h1>
+          {/* Mode toggle */}
+          <div className="flex gap-1 p-1 rounded-xl flex-shrink-0" style={{ background: 'rgba(255,255,255,0.07)' }}>
+            <button onClick={exitRunMode}
+              className="px-4 py-2 rounded-lg text-sm font-semibold transition-all"
+              style={{ color: '#6E7681' }}>
+              수정
+            </button>
+            <button
+              className="px-4 py-2 rounded-lg text-sm font-semibold"
+              style={{ background: 'rgba(255,255,255,0.12)', color: '#E6EDF3', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }}>
+              ▶ 실행
+            </button>
+          </div>
         </div>
 
         {/* Cue list */}
