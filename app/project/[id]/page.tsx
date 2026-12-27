@@ -246,15 +246,22 @@ function ProjectContent() {
     return () => window.removeEventListener('keydown', handler);
   }, [mode, fireCue]);
 
+  function setFavicon(href: string) {
+    const link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+    if (link) link.href = href;
+  }
+
   function enterRunMode() {
     stopAll();
     setNextIndex(0);
     setMode('run');
+    setFavicon('/favicon-run.svg');
   }
 
   function exitRunMode() {
     stopAll();
     setMode('edit');
+    setFavicon('/favicon.svg');
   }
 
   // Upload audio and add as new cue, or add to existing cue
